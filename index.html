@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAFlow - Practice Management</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- React & ReactDOM & Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Lucide Icons (Script for UMD) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- Setup Lucide Icons for React ---
+        // Since we are not using a bundler, we create simple wrapper components for the icons we need
+        const Icon = ({ name, size = 20, className = "" }) => {
+            React.useEffect(() => {
+                lucide.createIcons();
+            }, [name]);
+
+            return <i data-lucide={name} width={size} height={size} className={className}></i>;
+        };
+
+        // --- Mock Data ---
+        const INITIAL_CLIENTS = [
+            { id: 1, name: "TechSolutions Pvt Ltd", type: "Company", pan: "ABCDE1234F", gst: "Regular", contact: "Rahul V." },
+            { id: 2, name: "Green Earth Agro", type: "Partnership", pan: "PQRTS5678G", gst: "Composition", contact: "Amit S." },
+            { id: 3, name: "Dr. Anjali Sharma", type: "Individual", pan: "JKLMN9012H", gst: "Unregistered", contact: "Self" },
+            { id: 4, name: "BuildRight Const.", type: "Proprietorship", pan: "XYZAB3456C", gst: "Regular", contact: "Mr. Khan" },
+        ];
+
+        const INITIAL_TASKS = [
+            { id: 101, clientId: 1, clientName: "TechSolutions Pvt Ltd", service: "GST-3B Filing", dueDate: "2023-11-20", status: "In Progress", priority: "High" },
+            { id: 102, clientId: 1, clientName: "TechSolutions Pvt Ltd", service: "TDS Return Q2", dueDate: "2023-10-31", status: "Completed", priority: "Medium" },
+            { id: 103, clientId: 2, clientName: "Green Earth Agro", service: "CMP-08", dueDate: "2023-10-18", status: "Pending Docs", priority: "High" },
+            { id: 104, clientId: 3, clientName: "Dr. Anjali Sharma", service: "ITR Filing", dueDate: "2023-12-31", status: "Review", priority: "Low" },
+            { id: 105, clientId: 4, clientName: "BuildRight Const.", service: "GSTR-1", dueDate: "2023-11-11", status: "Not Started", priority: "Medium" },
+        ];
+
+        const DEADLINES = [
+            { date: "11 Nov", title: "GSTR-1", desc: "Outward supplies for regular dealers" },
+            { date: "13 Nov", title: "GSTR-1 (IFF)", desc: "QRMP Scheme optional filing" },
+            { date: "20 Nov", title: "GSTR-3B", desc: "Monthly return and tax payment" },
+            { date: "30 Nov", title: "Tax Audit", desc: "Submission of Audit Report" },
+        ];
+
+        // --- Components ---
+        const Card = ({ title, value, subtext, iconName, colorClass }) => (
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex items-start justify-between">
+                <div>
+                    <p className="text-slate-500 text-sm font-medium mb-1">{title}</p>
+                    <h3 className="text-2xl font-bold text-slate-800">{value}</h3>
+                    {subtext && <p className="text-xs text-slate-400 mt-1">{subtext}</p>}
+                </div>
+                <div className={`p-3 rounded-lg ${colorClass} bg-opacity-10`}>
+                    <Icon name={iconName} className={`${colorClass.replace('bg-', 'text-')}`} size={24} />
+                </div>
+            </div>
+        );
+
+        const StatusBadge = ({ status }) => {
+            const styles = {
+                "Completed": "bg-green-100 text-green-700",
+                "In Progress": "bg-blue-100 text-blue-700",
+                "Pending Docs": "bg-orange-100 text-orange-700",
+                "Review": "bg-purple-100 text-purple-700",
+                "Not Started": "bg-slate-100 text-slate-600",
+            };
+            return (
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${styles[status] || styles["Not Started"]}`}>
+                    {status}
+                </span>
+            );
+        };
+
+        function App() {
+            const [activeTab, setActiveTab] = React.useState('dashboard');
+            const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+            const [tasks, setTasks] = React.useState(INITIAL_TASKS);
+            const [clients, setClients] = React.useState(INITIAL_CLIENTS);
+
+            // Stats calculation
+            const pendingTasks = tasks.filter(t => t.status !== 'Completed').length;
+            const highPriority = tasks.filter(t => t.priority === 'High' && t.status !== 'Completed').length;
+            const completedThisMonth = tasks.filter(t => t.status === 'Completed').length;
+
+            const NavItem = ({ id, iconName, label }) => (
+                <button
+                    onClick={() => {
+                        setActiveTab(id);
+                        setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                        activeTab === id 
+                        ? 'bg-blue-600 text-white shadow-md' 
+                        : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                    }`}
+                >
+                    <Icon name={iconName} size={20} />
+                    <span className="font-medium">{label}</span>
+                </button>
+            );
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex font-sans text-slate-800">
+                    
+                    {/* Sidebar Navigation */}
+                    <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-white transform transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:relative md:translate-x-0`}>
+                        <div className="p-6 flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                                <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center">
+                                    <Icon name="file-text" className="text-white" size={18} />
+                                </div>
+                                <span className="text-xl font-bold tracking-tight">CAFlow</span>
+                            </div>
+                            <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden text-slate-400">
+                                <Icon name="x" size={24} />
+                            </button>
+                        </div>
+
+                        <nav className="px-4 space-y-2 mt-4">
+                            <NavItem id="dashboard" iconName="layout-dashboard" label="Overview" />
+                            <NavItem id="tasks" iconName="check-square" label="Work Tracking" />
+                            <NavItem id="clients" iconName="users" label="Client Registry" />
+                            <NavItem id="calendar" iconName="calendar" label="Statutory Calendar" />
+                        </nav>
+
+                        <div className="absolute bottom-0 w-full p-6 border-t border-slate-800">
+                            <div className="flex items-center space-x-3">
+                                <div className="w-10 h-10 rounded-full bg-indigo-500 flex items-center justify-center text-sm font-bold">
+                                    CA
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium">Rahul Verma</p>
+                                    <p className="text-xs text-slate-500">Admin</p>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    {/* Main Content */}
+                    <main className="flex-1 overflow-y-auto h-screen">
+                        {/* Header */}
+                        <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
+                            <button onClick={() => setIsMobileMenuOpen(true)} className="md:hidden text-slate-600">
+                                <Icon name="menu" size={24} />
+                            </button>
+                            
+                            <h2 className="text-xl font-bold text-slate-800 capitalize ml-2 md:ml-0">
+                                {activeTab === 'dashboard' ? 'Practice Overview' : activeTab}
+                            </h2>
+
+                            <div className="flex items-center space-x-4">
+                                <div className="hidden md:flex items-center bg-slate-100 rounded-lg px-3 py-2 w-64">
+                                    <Icon name="search" size={18} className="text-slate-400 mr-2" />
+                                    <input 
+                                        type="text" 
+                                        placeholder="Search clients or tasks..." 
+                                        className="bg-transparent border-none focus:outline-none text-sm w-full"
+                                    />
+                                </div>
+                                <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center transition-colors">
+                                    <Icon name="plus" size={16} className="mr-2" />
+                                    New Task
+                                </button>
+                            </div>
+                        </header>
+
+                        <div className="p-6 max-w-7xl mx-auto">
+                            
+                            {/* DASHBOARD VIEW */}
+                            {activeTab === 'dashboard' && (
+                                <div className="space-y-6">
+                                    {/* Stats Grid */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                        <Card 
+                                            title="Pending Tasks" 
+                                            value={pendingTasks} 
+                                            subtext="Across all clients"
+                                            iconName="clock" 
+                                            colorClass="text-orange-600 bg-orange-600" 
+                                        />
+                                        <Card 
+                                            title="Upcoming Deadlines" 
+                                            value="4" 
+                                            subtext="Next 7 days"
+                                            iconName="alert-circle" 
+                                            colorClass="text-red-600 bg-red-600" 
+                                        />
+                                        <Card 
+                                            title="Total Clients" 
+                                            value={clients.length} 
+                                            subtext="Active files"
+                                            iconName="users" 
+                                            colorClass="text-blue-600 bg-blue-600" 
+                                        />
+                                        <Card 
+                                            title="Completed (Oct)" 
+                                            value={completedThisMonth} 
+                                            subtext="Filings submitted"
+                                            iconName="check-circle-2" 
+                                            colorClass="text-green-600 bg-green-600" 
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                        {/* Critical Tasks List */}
+                                        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+                                            <div className="flex items-center justify-between mb-6">
+                                                <h3 className="font-bold text-lg text-slate-800">Critical Priority Work</h3>
+                                                <button className="text-blue-600 text-sm font-medium hover:underline" onClick={() => setActiveTab('tasks')}>View All</button>
+                                            </div>
+                                            <div className="space-y-4">
+                                                {tasks.filter(t => t.priority === 'High' && t.status !== 'Completed').map(task => (
+                                                    <div key={task.id} className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-100 hover:border-blue-200 transition-colors">
+                                                        <div>
+                                                            <div className="flex items-center space-x-2">
+                                                                <span className="font-semibold text-slate-800">{task.service}</span>
+                                                                <span className="text-xs text-red-500 font-medium bg-red-50 px-2 py-0.5 rounded border border-red-100">High Priority</span>
+                                                            </div>
+                                                            <p className="text-sm text-slate-500 mt-1">{task.clientName}</p>
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <p className="text-xs font-medium text-slate-400">Due Date</p>
+                                                            <p className="text-sm font-semibold text-slate-700">{task.dueDate}</p>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Calendar Widget */}
+                                        <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+                                            <h3 className="font-bold text-lg text-slate-800 mb-6">November Deadlines</h3>
+                                            <div className="space-y-4 relative">
+                                                <div className="absolute left-2.5 top-2 bottom-2 w-0.5 bg-slate-200"></div>
+                                                {DEADLINES.map((d, idx) => (
+                                                    <div key={idx} className="relative pl-8">
+                                                        <div className="absolute left-0 top-1.5 w-5 h-5 bg-blue-100 rounded-full border-2 border-white flex items-center justify-center">
+                                                            <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                                                        </div>
+                                                        <p className="text-sm font-bold text-slate-800">{d.title}</p>
+                                                        <p className="text-xs text-slate-500">{d.desc}</p>
+                                                        <p className="text-xs font-medium text-blue-600 mt-1">{d.date}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* TASKS VIEW */}
+                            {activeTab === 'tasks' && (
+                                <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                                    <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                        <div className="flex space-x-2">
+                                            {['All', 'In Progress', 'Pending Docs', 'Completed'].map(filter => (
+                                                <button key={filter} className="px-3 py-1.5 rounded-md text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">
+                                                    {filter}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left border-collapse">
+                                            <thead>
+                                                <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
+                                                    <th className="px-6 py-4">Status</th>
+                                                    <th className="px-6 py-4">Client</th>
+                                                    <th className="px-6 py-4">Service</th>
+                                                    <th className="px-6 py-4">Due Date</th>
+                                                    <th className="px-6 py-4">Priority</th>
+                                                    <th className="px-6 py-4 text-right">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100">
+                                                {tasks.map(task => (
+                                                    <tr key={task.id} className="hover:bg-slate-50 transition-colors">
+                                                        <td className="px-6 py-4">
+                                                            <StatusBadge status={task.status} />
+                                                        </td>
+                                                        <td className="px-6 py-4 font-medium text-slate-800">{task.clientName}</td>
+                                                        <td className="px-6 py-4 text-slate-600">{task.service}</td>
+                                                        <td className="px-6 py-4 text-slate-600 font-mono text-sm">{task.dueDate}</td>
+                                                        <td className="px-6 py-4">
+                                                            <span className={`text-xs font-bold ${
+                                                                task.priority === 'High' ? 'text-red-600' : 
+                                                                task.priority === 'Medium' ? 'text-orange-600' : 'text-slate-500'
+                                                            }`}>
+                                                                {task.priority}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-6 py-4 text-right">
+                                                            <button className="text-slate-400 hover:text-blue-600">
+                                                                <Icon name="chevron-right" size={18} />
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* CLIENTS VIEW */}
+                            {activeTab === 'clients' && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {clients.map(client => (
+                                        <div key={client.id} className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 font-bold">
+                                                    {client.name.substring(0,2).toUpperCase()}
+                                                </div>
+                                                <span className="text-xs font-medium px-2 py-1 bg-slate-100 rounded text-slate-500">
+                                                    {client.type}
+                                                </span>
+                                            </div>
+                                            <h3 className="font-bold text-slate-800 text-lg mb-1">{client.name}</h3>
+                                            <p className="text-sm text-slate-500 mb-4">{client.contact}</p>
+                                            
+                                            <div className="space-y-2 text-sm border-t border-slate-100 pt-4">
+                                                <div className="flex justify-between">
+                                                    <span className="text-slate-400">PAN</span>
+                                                    <span className="font-mono text-slate-700">{client.pan}</span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span className="text-slate-400">GST Status</span>
+                                                    <span className="text-slate-700">{client.gst}</span>
+                                                </div>
+                                            </div>
+                                            <button className="w-full mt-4 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors">
+                                                View Profile
+                                            </button>
+                                        </div>
+                                    ))}
+                                    
+                                    {/* Add Client Button */}
+                                    <button className="border-2 border-dashed border-slate-200 rounded-xl p-6 flex flex-col items-center justify-center text-slate-400 hover:border-blue-400 hover:text-blue-500 transition-colors bg-slate-50/50">
+                                        <Icon name="plus" size={32} className="mb-2" />
+                                        <span className="font-medium">Add New Client</span>
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* CALENDAR VIEW */}
+                            {activeTab === 'calendar' && (
+                                <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-8 text-center">
+                                    <div className="max-w-md mx-auto">
+                                        <div className="flex justify-center mb-4">
+                                            <Icon name="calendar" className="text-blue-200" size={64} />
+                                        </div>
+                                        <h3 className="text-xl font-bold text-slate-800 mb-2">Statutory Calendar Integration</h3>
+                                        <p className="text-slate-500 mb-6">
+                                            This module would sync with the official Income Tax and GST portals to show real-time due dates, extended deadlines, and filing windows.
+                                        </p>
+                                        <button className="bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700">
+                                            Sync with Portal
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                        </div>
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
